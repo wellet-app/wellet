@@ -25934,7 +25934,7 @@ function openCareCircleTextConfirmSheet(member, personName, formattedPhone, onCo
   var circleLabel = trimmedPerson ? (careCircleFirstName(trimmedPerson) + '\u2019s care circle') : 'this care circle';
   sheet.innerHTML =
     '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Text invite to ' + escHtml(memberFirst) + '?</div>'
-    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(circleLabel) + ' to ' + escHtml(formattedPhone) + '.</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(circleLabel) + ' to <span style="white-space:nowrap;">' + escHtml(formattedPhone) + '</span>.</div>'
     + '<button id="invite-text-confirm-send" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send text</button>'
     + '<button id="invite-text-confirm-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
 
@@ -26044,8 +26044,7 @@ async function _requestCareCircleInvite(member, expectedPhone, targetPersonId) {
     var hasEmail = !!serverEmail;
     var hasPhone = !!serverPhone;
     if (hasEmail && hasPhone) {
-      if (expectedPhone) showToast(fallbackToast);
-      openInviteChannelChooser(inviteArgs, member, data, fallbackToast);
+      openInviteChannelChooser(inviteArgs, member, data, fallbackToast, expectedPhone ? formattedPhone : null);
       return;
     }
     if (hasEmail) {
@@ -26067,7 +26066,7 @@ function _markInviteSent(member, toastMsg) {
   showToast(toastMsg);
 }
 
-function openInviteChannelChooser(inviteArgs, member, data, manualToast) {
+function openInviteChannelChooser(inviteArgs, member, data, manualToast, failedTextPhone) {
   // Build a lightweight modal with two buttons. Reuses the .sheet/.sheet-overlay
   // pattern from elsewhere in the app for consistency.
   var existing = document.getElementById('invite-channel-overlay');
@@ -26083,9 +26082,13 @@ function openInviteChannelChooser(inviteArgs, member, data, manualToast) {
   sheet.style.cssText = 'background:white;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:24px 20px 32px;box-shadow:0 -8px 24px rgba(0,0,0,0.15);';
 
   var firstName = (inviteArgs.personName || '').split(' ')[0] || 'your loved one';
+  var memberFirst = careCircleFirstName(inviteArgs.memberName);
+  var subtitleHtml = failedTextPhone
+    ? ('Wellet could not text ' + escHtml(memberFirst) + ' at <span style="white-space:nowrap;">' + escHtml(failedTextPhone) + '</span>. The invite link is ready for you to share yourself.')
+    : ('A personalized invite to join ' + escHtml(firstName) + "\u2019s care circle. Pick how you\u2019d like to send it.");
   sheet.innerHTML =
     '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Send invite to ' + escHtml(inviteArgs.memberName) + '</div>'
-    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">A personalized invite to join ' + escHtml(firstName) + "'s care circle. Pick how you'd like to send it." + '</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">' + subtitleHtml + '</div>'
     + '<button id="invite-channel-email" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="mail" style="width:16px;height:16px;"></i> Send via email</button>'
     + '<button id="invite-channel-sms" style="width:100%;background:white;color:var(--moss);border:1.5px solid var(--moss);border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send via text</button>'
     + '<button id="invite-channel-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
