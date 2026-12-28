@@ -25896,11 +25896,81 @@ function openInviteSms(args) {
   window.open(url, '_self');
 }
 
+function normalizeCareCircleE164(phone) {
+  if (typeof phone !== 'string') return null;
+  var trimmed = phone.trim();
+  return /^\+[1-9]\d{6,14}$/.test(trimmed) ? trimmed : null;
+}
+
+function formatCareCirclePhone(phone) {
+  if (typeof phone !== 'string') return '';
+  var trimmed = phone.trim();
+  var us = trimmed.match(/^\+1(\d{3})(\d{3})(\d{4})$/) || trimmed.match(/^(\d{3})(\d{3})(\d{4})$/);
+  if (us) return '(' + us[1] + ') ' + us[2] + '-' + us[3];
+  return trimmed;
+}
+
+function careCircleFirstName(name) {
+  var trimmed = (name || '').trim();
+  if (!trimmed) return 'them';
+  return trimmed.split(/\s+/)[0];
+}
+
+function openCareCircleTextConfirmSheet(member, personName, formattedPhone, onConfirm) {
+  var existing = document.getElementById('invite-text-confirm-overlay');
+  if (existing) existing.remove();
+
+  var overlay = document.createElement('div');
+  overlay.id = 'invite-text-confirm-overlay';
+  overlay.className = 'sheet-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
+
+  var sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.style.cssText = 'background:white;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:24px 20px 32px;box-shadow:0 -8px 24px rgba(0,0,0,0.15);';
+
+  var memberFirst = careCircleFirstName(member.member_name);
+  var personFirst = careCircleFirstName(personName || 'your loved one');
+  sheet.innerHTML =
+    '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Text invite to ' + escHtml(memberFirst) + '?</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(personFirst) + '\u2019s care circle to ' + escHtml(formattedPhone) + '.</div>'
+    + '<button id="invite-text-confirm-send" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send text</button>'
+    + '<button id="invite-text-confirm-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
+
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  initIcons();
+
+  function close() { overlay.remove(); }
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
+  document.getElementById('invite-text-confirm-cancel').addEventListener('click', close);
+  document.getElementById('invite-text-confirm-send').addEventListener('click', function() {
+    close();
+    onConfirm();
+  });
+}
+
 async function sendCareCircleInvite(memberId) {
   var member = liveCareCircle.find(function(c){ return c.id === memberId; });
   if (!member) { showToast('Member not found'); return; }
   if (!member.email && !member.phone) { showToast('No email or phone for this member'); return; }
 
+  var expectedPhone = normalizeCareCircleE164(member.phone);
+  if (expectedPhone) {
+    var activePerson = (typeof people !== 'undefined' && Array.isArray(people))
+      ? people.find(function(p){ return p.id === currentPersonId; })
+      : null;
+    var personName = (activePerson && activePerson.name) ? activePerson.name : 'your loved one';
+    openCareCircleTextConfirmSheet(member, personName, formatCareCirclePhone(expectedPhone), function() {
+      _requestCareCircleInvite(member, expectedPhone);
+    });
+    return;
+  }
+
+  await _requestCareCircleInvite(member, null);
+}
+
+async function _requestCareCircleInvite(member, expectedPhone) {
   showToast('Generating invite\u2026');
 
   try {
@@ -25908,10 +25978,37 @@ async function sendCareCircleInvite(memberId) {
     var res = await fetch(SUPABASE_URL + '/functions/v1/care-circle-invite', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'create', member_id: memberId })
+      body: JSON.stringify({
+        action: 'create',
+        member_id: member.id,
+        expected_phone: expectedPhone
+      })
     });
     var data = await res.json();
-    if (!res.ok || !data.success) { showToast('Error: ' + (data.error || 'Could not create invite')); return; }
+    var first = careCircleFirstName(data.member_name || member.member_name);
+    var formattedPhone = expectedPhone ? formatCareCirclePhone(expectedPhone) : '';
+
+    if (!res.ok || !data.success) {
+      if (data.code === 'already_joined') {
+        showToast('This person already joined the care circle.');
+        return;
+      }
+      if (data.code === 'contact_changed') {
+        showToast(first + '\u2019s contact details changed. Check them and send the invite again.');
+        return;
+      }
+      showToast('Error: ' + (data.error || 'Could not create invite'));
+      return;
+    }
+
+    // Server texted the invite: confirm and do NOT open sms:, mailto:, or channel chooser.
+    if (data.sms && data.sms.sent === true) {
+      var sentMsg = formattedPhone
+        ? ('Wellet texted the invite link to ' + first + ' at ' + formattedPhone + '.')
+        : ('Wellet texted the invite link to ' + first + '.');
+      _markInviteSent(member, sentMsg);
+      return;
+    }
 
     var personName = data.person_name || 'your loved one';
     var rightNow = buildInviteRightNow(personName, currentPersonId);
@@ -25926,36 +26023,41 @@ async function sendCareCircleInvite(memberId) {
       rightNow: rightNow
     };
 
-    // Pick channel:
+    var fallbackToast = expectedPhone
+      ? ('Wellet could not text ' + first + ' at ' + formattedPhone + '. The invite link is ready for you to share yourself.')
+      : ('Invite link is ready for you to share with ' + first + '.');
+
+    // Manual share path when server did not text:
     //   - If both email + phone: open the dual-channel chooser sheet.
     //   - If only email: open mailto.
     //   - If only phone: open sms:.
     var hasEmail = !!member.email;
     var hasPhone = !!member.phone;
     if (hasEmail && hasPhone) {
-      openInviteChannelChooser(inviteArgs, member, data);
+      if (expectedPhone) showToast(fallbackToast);
+      openInviteChannelChooser(inviteArgs, member, data, fallbackToast);
       return;
     }
     if (hasEmail) {
       openInviteMailto(inviteArgs);
-      _markInviteSent(member, 'Invite ready \u2014 send from your email');
+      _markInviteSent(member, fallbackToast);
       return;
     }
     openInviteSms(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from Messages');
+    _markInviteSent(member, fallbackToast);
   } catch(e) {
     showToast('Error: ' + e.message);
   }
 }
 
 function _markInviteSent(member, toastMsg) {
-  member.invite_status = 'invited';
+  member.invite_status = 'pending';
   member.invited_at = new Date().toISOString();
   renderCareCircle();
   showToast(toastMsg);
 }
 
-function openInviteChannelChooser(inviteArgs, member, data) {
+function openInviteChannelChooser(inviteArgs, member, data, manualToast) {
   // Build a lightweight modal with two buttons. Reuses the .sheet/.sheet-overlay
   // pattern from elsewhere in the app for consistency.
   var existing = document.getElementById('invite-channel-overlay');
@@ -25985,15 +26087,16 @@ function openInviteChannelChooser(inviteArgs, member, data) {
   function close() { overlay.remove(); }
   overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
   document.getElementById('invite-channel-cancel').addEventListener('click', close);
+  var fallbackMsg = manualToast || ('Invite link is ready for you to share with ' + careCircleFirstName(inviteArgs.memberName) + '.');
   document.getElementById('invite-channel-email').addEventListener('click', function() {
     close();
     openInviteMailto(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from your email');
+    _markInviteSent(member, fallbackMsg);
   });
   document.getElementById('invite-channel-sms').addEventListener('click', function() {
     close();
     openInviteSms(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from Messages');
+    _markInviteSent(member, fallbackMsg);
   });
 }
 

@@ -5,19 +5,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { logSignupError } from '../_shared/log-signup-error.ts'
+import { evaluateCreateGuard, normalizeE164, parseExpectedPhone } from './guard.ts'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-
-// Lightweight E.164 check — same shape as twilio-send-sms.normalizeE164.
-// Returns trimmed E.164 or null. We only accept already-formatted numbers
-// to avoid Twilio billing surprises from accidental country routing.
-function normalizeE164(input: unknown): string | null {
-  if (typeof input !== 'string') return null
-  const trimmed = input.trim()
-  if (!/^\+[1-9]\d{6,14}$/.test(trimmed)) return null
-  return trimmed
-}
 
 // Fire-and-forget invocation of twilio-send-sms. Never throws — SMS failures
 // must NOT block invite creation. Returns a small status object the caller
@@ -63,7 +54,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { action, member_id, invite_token, short_code } = await req.json()
+    const reqBody = await req.json()
+    const { action, member_id, invite_token, short_code } = reqBody
     const supabase = createClient(supabaseUrl, serviceKey)
 
     // ── CREATE: Generate invite token and return invite link ──
@@ -117,6 +109,17 @@ Deno.serve(async (req) => {
         })
       }
 
+      // Guard: refuse if member already joined or if stored phone disagrees with
+      // what the caller confirmed (distinguishing omitted field from explicit null).
+      const expectation = parseExpectedPhone(reqBody)
+      const guard = evaluateCreateGuard(member, expectation)
+      if (!guard.ok) {
+        return new Response(JSON.stringify({ error: guard.error, code: guard.code }), {
+          status: guard.status,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
       // Generate a unique invite token (long, used in invite links)
       const token = crypto.randomUUID()
 
@@ -130,7 +133,8 @@ Deno.serve(async (req) => {
         shortCode = shortCodeData
       }
 
-      // Update the member record with invite info
+      // Conditional update: check and write are atomic so an acceptance or phone
+      // change racing with this request cannot be overwritten or trigger Twilio.
       const updatePayload: Record<string, unknown> = {
         invite_token: token,
         invited_at: new Date().toISOString(),
@@ -139,14 +143,51 @@ Deno.serve(async (req) => {
       }
       if (shortCode) updatePayload.invite_short_code = shortCode
 
-      const { error: updateErr } = await supabase
+      let updateQuery = supabase
         .from('care_circle_members')
         .update(updatePayload)
         .eq('id', member_id)
+        .or('invite_status.is.null,invite_status.neq.accepted')
+
+      if (expectation.mode !== 'omitted') {
+        if (member.phone === null || member.phone === undefined) {
+          updateQuery = updateQuery.is('phone', null)
+        } else {
+          updateQuery = updateQuery.eq('phone', member.phone)
+        }
+      }
+
+      const { data: updatedRows, error: updateErr } = await updateQuery.select('id')
 
       if (updateErr) {
         return new Response(JSON.stringify({ error: 'Failed to create invite: ' + updateErr.message }), {
           status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      if (!updatedRows || updatedRows.length === 0) {
+        // Row changed between initial read and conditional update: classify conflict and do not call Twilio.
+        const { data: latest } = await supabase
+          .from('care_circle_members')
+          .select('invite_status, phone')
+          .eq('id', member_id)
+          .maybeSingle()
+
+        if (!latest) {
+          return new Response(JSON.stringify({ error: 'Member not found' }), {
+            status: 404,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+
+        const raceDecision = evaluateCreateGuard(latest, expectation)
+        const conflictCode = raceDecision.ok ? 'contact_changed' : raceDecision.code
+        const conflictError = raceDecision.ok
+          ? 'Contact details changed. Check them and send the invite again.'
+          : raceDecision.error
+        return new Response(JSON.stringify({ error: conflictError, code: conflictCode }), {
+          status: 409,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
