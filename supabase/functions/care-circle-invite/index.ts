@@ -5,7 +5,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { logSignupError } from '../_shared/log-signup-error.ts'
-import { evaluateCreateGuard, normalizeE164, parseExpectedPhone } from './guard.ts'
+import { evaluateCreateGuard, normalizeE164, parseExpectedPhone, selectCommittedContacts } from './guard.ts'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -215,15 +215,15 @@ Deno.serve(async (req) => {
         }
       }
 
-      const updatedMember = updatedRows[0]
+      const committedContacts = selectCommittedContacts(updatedRows[0])
       return new Response(JSON.stringify({
         success: true,
         invite_link: inviteLink,
         short_code: shortCode,
         person_name: member.people.name,
         member_name: member.member_name,
-        member_email: updatedMember.email,
-        member_phone: updatedMember.phone,
+        member_email: committedContacts.email,
+        member_phone: committedContacts.phone,
         sms: smsResult,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

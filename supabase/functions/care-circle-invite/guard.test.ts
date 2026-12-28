@@ -5,6 +5,7 @@ import {
   evaluateCreateGuard,
   normalizeE164,
   parseExpectedPhone,
+  selectCommittedContacts,
 } from './guard.ts'
 
 function assertEqual<T>(actual: T, expected: T, message?: string) {
@@ -117,4 +118,20 @@ Deno.test('evaluateCreateGuard rejects malformed expected_phone with 409 contact
     assertEqual(res.status, 409)
     assertEqual(res.code, 'contact_changed')
   }
+})
+
+Deno.test('selectCommittedContacts returns post-UPDATE email and phone instead of stale pre-read', () => {
+  const committed = selectCommittedContacts({
+    email: 'updated@example.com',
+    phone: '+19195550177',
+  })
+  assertEqual(committed.email, 'updated@example.com')
+  assertEqual(committed.phone, '+19195550177')
+
+  const cleared = selectCommittedContacts({
+    email: null,
+    phone: undefined,
+  })
+  assertEqual(cleared.email, null)
+  assertEqual(cleared.phone, null)
 })

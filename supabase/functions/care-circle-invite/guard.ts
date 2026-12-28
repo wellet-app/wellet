@@ -95,3 +95,22 @@ export function evaluateCreateGuard(
       }
   }
 }
+
+export interface CommittedMemberContacts {
+  email: string | null
+  phone: string | null
+}
+
+/**
+ * Returns the contact fields from the row returned by the conditional UPDATE
+ * (`select('id, email, phone')`) so response payloads never echo stale values
+ * from the earlier pre-update read.
+ */
+export function selectCommittedContacts(
+  updatedRow: { email?: string | null; phone?: string | null },
+): CommittedMemberContacts {
+  return {
+    email: updatedRow.email ?? null,
+    phone: updatedRow.phone ?? null,
+  }
+}
