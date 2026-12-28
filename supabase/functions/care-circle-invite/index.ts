@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
         updateQuery = updateQuery.eq('phone', member.phone)
       }
 
-      const { data: updatedRows, error: updateErr } = await updateQuery.select('id')
+      const { data: updatedRows, error: updateErr } = await updateQuery.select('id, email, phone')
 
       if (updateErr) {
         return new Response(JSON.stringify({ error: 'Failed to create invite: ' + updateErr.message }), {
@@ -215,14 +215,15 @@ Deno.serve(async (req) => {
         }
       }
 
+      const updatedMember = updatedRows[0]
       return new Response(JSON.stringify({
         success: true,
         invite_link: inviteLink,
         short_code: shortCode,
         person_name: member.people.name,
         member_name: member.member_name,
-        member_email: member.email,
-        member_phone: member.phone,
+        member_email: updatedMember.email,
+        member_phone: updatedMember.phone,
         sms: smsResult,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
