@@ -25833,15 +25833,15 @@ function buildInviteCopy(args) {
   var subject, intro, closer;
   if (role === 'primary') {
     subject = 'Joining the care circle for ' + firstName;
-    intro = "I'm leaning on Wellet to keep " + firstName + "'s care coordinated \u2014 medications, appointments, what just changed in the chart \u2014 all in one place. I'd love you to join the circle as a primary care partner so we're reading from the same page.";
-    closer = 'Wellet is free. Once you\'re in, you\'ll see ' + firstName + "'s timeline, medications, and care updates.\n\nThank you \u2014 it means a lot.";
+    intro = "I'm leaning on Wellet to keep " + firstName + "'s care coordinated, with medications, appointments, and what just changed in the chart all in one place. I'd love you to join the circle as a primary care partner so we're reading from the same page.";
+    closer = 'Wellet is free. Once you\'re in, you\'ll see ' + firstName + "'s timeline, medications, and care updates.\n\nThank you. It means a lot.";
   } else if (role === 'emergency') {
     subject = 'In case anything happens with ' + firstName;
-    intro = "I've listed you as an emergency contact for " + firstName + ' on Wellet. If you join the circle, you\'ll have quick access to medications, allergies, and the care team \u2014 the things a hospital or first responder might ask for.';
+    intro = "I've listed you as an emergency contact for " + firstName + ' on Wellet. If you join the circle, you\'ll have quick access to medications, allergies, and the care team, the things a hospital or first responder might ask for.';
     closer = 'Hopefully you never need it. Thanks for being our backstop.';
   } else {
-    subject = 'A small ask \u2014 join ' + firstName + "'s care circle";
-    intro = "I'm using Wellet to follow " + firstName + "'s care, and I'd love you in the circle. You'll see what I see \u2014 appointments, the chart, anything new \u2014 so we don't have to retell each other every update.";
+    subject = 'A small ask: join ' + firstName + "'s care circle";
+    intro = "I'm using Wellet to follow " + firstName + "'s care, and I'd love you in the circle. You'll see what I see (appointments, the chart, anything new) so we don't have to retell each other every update.";
     closer = 'No cost, no app needed unless you want it. Thanks for being there.';
   }
 
@@ -25854,13 +25854,13 @@ function buildInviteCopy(args) {
   // ── SMS body (single line, 160-ish target) ──────────────────────────
   var smsLead, smsCta;
   if (role === 'primary') {
-    smsLead = "Hi " + memberName + " \u2014 I'm using Wellet to keep " + firstName + "'s care in one place.";
+    smsLead = "Hi " + memberName + ", I'm using Wellet to keep " + firstName + "'s care in one place.";
     smsCta = 'Join the circle: ' + inviteLink;
   } else if (role === 'emergency') {
-    smsLead = 'Hi ' + memberName + " \u2014 I've put you down as emergency contact for " + firstName + ' on Wellet. Meds, allergies, care team in one place if you ever need it.';
+    smsLead = 'Hi ' + memberName + ", I've put you down as emergency contact for " + firstName + ' on Wellet. Meds, allergies, care team in one place if you ever need it.';
     smsCta = 'Tap to join: ' + inviteLink;
   } else {
-    smsLead = 'Hi ' + memberName + " \u2014 adding you to " + firstName + "'s care circle on Wellet so we're reading the same chart.";
+    smsLead = 'Hi ' + memberName + ", adding you to " + firstName + "'s care circle on Wellet so we're reading the same chart.";
     smsCta = 'Tap to join: ' + inviteLink;
   }
 
