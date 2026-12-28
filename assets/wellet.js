@@ -26013,16 +26013,24 @@ async function _requestCareCircleInvite(member, expectedPhone, targetPersonId) {
     }
 
     var personName = data.person_name || 'your loved one';
-    var rightNow = buildInviteRightNow(personName, targetPersonId);
+    var cachedEmail = (member.email || '').trim() || null;
+    var cachedPhone = (member.phone || '').trim() || null;
+    var serverEmail = (data.member_email || '').trim() || null;
+    var serverPhone = data.member_phone !== undefined ? ((data.member_phone || '').trim() || null) : cachedPhone;
+
+    if (serverEmail !== cachedEmail || serverPhone !== cachedPhone) {
+      showToast(first + '\u2019s contact details changed. Check them and send the invite again.');
+      return;
+    }
 
     var inviteArgs = {
       memberName: data.member_name,
-      memberEmail: data.member_email || member.email,
-      memberPhone: member.phone,
+      memberEmail: serverEmail,
+      memberPhone: serverPhone,
       personName: personName,
       role: member.role,
       inviteLink: data.invite_link,
-      rightNow: rightNow
+      rightNow: null
     };
 
     var fallbackToast = expectedPhone
@@ -26033,8 +26041,8 @@ async function _requestCareCircleInvite(member, expectedPhone, targetPersonId) {
     //   - If both email + phone: open the dual-channel chooser sheet.
     //   - If only email: open mailto.
     //   - If only phone: open sms:.
-    var hasEmail = !!member.email;
-    var hasPhone = !!member.phone;
+    var hasEmail = !!serverEmail;
+    var hasPhone = !!serverPhone;
     if (hasEmail && hasPhone) {
       if (expectedPhone) showToast(fallbackToast);
       openInviteChannelChooser(inviteArgs, member, data, fallbackToast);

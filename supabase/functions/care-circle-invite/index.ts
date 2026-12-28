@@ -149,12 +149,10 @@ Deno.serve(async (req) => {
         .eq('id', member_id)
         .or('invite_status.is.null,invite_status.neq.accepted')
 
-      if (expectation.mode !== 'omitted') {
-        if (member.phone === null || member.phone === undefined) {
-          updateQuery = updateQuery.is('phone', null)
-        } else {
-          updateQuery = updateQuery.eq('phone', member.phone)
-        }
+      if (member.phone === null || member.phone === undefined) {
+        updateQuery = updateQuery.is('phone', null)
+      } else {
+        updateQuery = updateQuery.eq('phone', member.phone)
       }
 
       const { data: updatedRows, error: updateErr } = await updateQuery.select('id')
@@ -224,6 +222,7 @@ Deno.serve(async (req) => {
         person_name: member.people.name,
         member_name: member.member_name,
         member_email: member.email,
+        member_phone: member.phone,
         sms: smsResult,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
