@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
         invite_token: token,
         invited_at: new Date().toISOString(),
         invited_by: user.id,
-        invite_status: 'invited',
+        invite_status: 'pending',
       }
       if (shortCode) updatePayload.invite_short_code = shortCode
 
