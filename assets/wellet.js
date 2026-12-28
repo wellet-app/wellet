@@ -25664,7 +25664,7 @@ function renderCareCircle() {
     var inviteBtn = '';
     if (inviteStatus === 'accepted') {
       inviteBadge = '<span style="font-size:var(--type-micro);color:var(--moss);background:var(--mint);padding:2px 8px;border-radius:10px;font-weight:500;white-space:nowrap;">Joined</span>';
-    } else if (inviteStatus === 'invited') {
+    } else if (inviteStatus === 'invited' || (inviteStatus === 'pending' && member.invited_at)) {
       inviteBadge = '<span style="font-size:var(--type-micro);color:#8B6914;background:#FFF8E1;padding:2px 8px;border-radius:10px;font-weight:500;white-space:nowrap;">Invited</span>';
     } else if (member.email || member.phone) {
       inviteBtn = '<button class="contact-edit-btn" onclick="event.stopPropagation();sendCareCircleInvite(\'' + member.id + '\')" title="Send invite" style="color:var(--moss);"><i data-lucide="send" style="width:14px;height:14px;"></i></button>';
