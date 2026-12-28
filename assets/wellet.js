@@ -25833,15 +25833,15 @@ function buildInviteCopy(args) {
   var subject, intro, closer;
   if (role === 'primary') {
     subject = 'Joining the care circle for ' + firstName;
-    intro = "I'm leaning on Wellet to keep " + firstName + "'s care coordinated \u2014 medications, appointments, what just changed in the chart \u2014 all in one place. I'd love you to join the circle as a primary care partner so we're reading from the same page.";
-    closer = 'Wellet is free. Once you\'re in, you\'ll see ' + firstName + "'s timeline, medications, and care updates.\n\nThank you \u2014 it means a lot.";
+    intro = "I'm leaning on Wellet to keep " + firstName + "'s care coordinated, with medications, appointments, and what just changed in the chart all in one place. I'd love you to join the circle as a primary care partner so we're reading from the same page.";
+    closer = 'Wellet is free. Once you\'re in, you\'ll see ' + firstName + "'s timeline, medications, and care updates.\n\nThank you. It means a lot.";
   } else if (role === 'emergency') {
     subject = 'In case anything happens with ' + firstName;
-    intro = "I've listed you as an emergency contact for " + firstName + ' on Wellet. If you join the circle, you\'ll have quick access to medications, allergies, and the care team \u2014 the things a hospital or first responder might ask for.';
+    intro = "I've listed you as an emergency contact for " + firstName + ' on Wellet. If you join the circle, you\'ll have quick access to medications, allergies, and the care team, the things a hospital or first responder might ask for.';
     closer = 'Hopefully you never need it. Thanks for being our backstop.';
   } else {
-    subject = 'A small ask \u2014 join ' + firstName + "'s care circle";
-    intro = "I'm using Wellet to follow " + firstName + "'s care, and I'd love you in the circle. You'll see what I see \u2014 appointments, the chart, anything new \u2014 so we don't have to retell each other every update.";
+    subject = 'A small ask: join ' + firstName + "'s care circle";
+    intro = "I'm using Wellet to follow " + firstName + "'s care, and I'd love you in the circle. You'll see what I see (appointments, the chart, anything new) so we don't have to retell each other every update.";
     closer = 'No cost, no app needed unless you want it. Thanks for being there.';
   }
 
@@ -25854,13 +25854,13 @@ function buildInviteCopy(args) {
   // ── SMS body (single line, 160-ish target) ──────────────────────────
   var smsLead, smsCta;
   if (role === 'primary') {
-    smsLead = "Hi " + memberName + " \u2014 I'm using Wellet to keep " + firstName + "'s care in one place.";
+    smsLead = "Hi " + memberName + ", I'm using Wellet to keep " + firstName + "'s care in one place.";
     smsCta = 'Join the circle: ' + inviteLink;
   } else if (role === 'emergency') {
-    smsLead = 'Hi ' + memberName + " \u2014 I've put you down as emergency contact for " + firstName + ' on Wellet. Meds, allergies, care team in one place if you ever need it.';
+    smsLead = 'Hi ' + memberName + ", I've put you down as emergency contact for " + firstName + ' on Wellet. Meds, allergies, care team in one place if you ever need it.';
     smsCta = 'Tap to join: ' + inviteLink;
   } else {
-    smsLead = 'Hi ' + memberName + " \u2014 adding you to " + firstName + "'s care circle on Wellet so we're reading the same chart.";
+    smsLead = 'Hi ' + memberName + ", adding you to " + firstName + "'s care circle on Wellet so we're reading the same chart.";
     smsCta = 'Tap to join: ' + inviteLink;
   }
 
@@ -25896,11 +25896,83 @@ function openInviteSms(args) {
   window.open(url, '_self');
 }
 
+function normalizeCareCircleE164(phone) {
+  if (typeof phone !== 'string') return null;
+  var trimmed = phone.trim();
+  return /^\+[1-9]\d{6,14}$/.test(trimmed) ? trimmed : null;
+}
+
+function formatCareCirclePhone(phone) {
+  if (typeof phone !== 'string') return '';
+  var trimmed = phone.trim();
+  var us = trimmed.match(/^\+1(\d{3})(\d{3})(\d{4})$/) || trimmed.match(/^(\d{3})(\d{3})(\d{4})$/);
+  if (us) return '(' + us[1] + ') ' + us[2] + '-' + us[3];
+  return trimmed;
+}
+
+function careCircleFirstName(name) {
+  var trimmed = (name || '').trim();
+  if (!trimmed) return 'them';
+  return trimmed.split(/\s+/)[0];
+}
+
+function openCareCircleTextConfirmSheet(member, personName, formattedPhone, onConfirm) {
+  var existing = document.getElementById('invite-text-confirm-overlay');
+  if (existing) existing.remove();
+
+  var overlay = document.createElement('div');
+  overlay.id = 'invite-text-confirm-overlay';
+  overlay.className = 'sheet-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
+
+  var sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.style.cssText = 'background:white;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:24px 20px 32px;box-shadow:0 -8px 24px rgba(0,0,0,0.15);';
+
+  var memberFirst = careCircleFirstName(member.member_name);
+  var trimmedPerson = (personName || '').trim();
+  var circleLabel = trimmedPerson ? (careCircleFirstName(trimmedPerson) + '\u2019s care circle') : 'this care circle';
+  sheet.innerHTML =
+    '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Text invite to ' + escHtml(memberFirst) + '?</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(circleLabel) + ' to <span style="white-space:nowrap;">' + escHtml(formattedPhone) + '</span>.</div>'
+    + '<button id="invite-text-confirm-send" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send text</button>'
+    + '<button id="invite-text-confirm-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
+
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  initIcons();
+
+  function close() { overlay.remove(); }
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
+  document.getElementById('invite-text-confirm-cancel').addEventListener('click', close);
+  document.getElementById('invite-text-confirm-send').addEventListener('click', function() {
+    close();
+    onConfirm();
+  });
+}
+
 async function sendCareCircleInvite(memberId) {
   var member = liveCareCircle.find(function(c){ return c.id === memberId; });
   if (!member) { showToast('Member not found'); return; }
   if (!member.email && !member.phone) { showToast('No email or phone for this member'); return; }
 
+  var targetPersonId = member.person_id || currentPersonId;
+  var expectedPhone = normalizeCareCircleE164(member.phone);
+  if (expectedPhone) {
+    var activePerson = (typeof currentPeople !== 'undefined' && Array.isArray(currentPeople))
+      ? currentPeople.find(function(p){ return p && p.id === targetPersonId; })
+      : null;
+    var personName = (activePerson && activePerson.name) ? activePerson.name : '';
+    openCareCircleTextConfirmSheet(member, personName, formatCareCirclePhone(expectedPhone), function() {
+      _requestCareCircleInvite(member, expectedPhone, targetPersonId);
+    });
+    return;
+  }
+
+  await _requestCareCircleInvite(member, null, targetPersonId);
+}
+
+async function _requestCareCircleInvite(member, expectedPhone, targetPersonId) {
   showToast('Generating invite\u2026');
 
   try {
@@ -25908,54 +25980,93 @@ async function sendCareCircleInvite(memberId) {
     var res = await fetch(SUPABASE_URL + '/functions/v1/care-circle-invite', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'create', member_id: memberId })
+      body: JSON.stringify({
+        action: 'create',
+        member_id: member.id,
+        expected_phone: expectedPhone
+      })
     });
     var data = await res.json();
-    if (!res.ok || !data.success) { showToast('Error: ' + (data.error || 'Could not create invite')); return; }
+    var first = careCircleFirstName(data.member_name || member.member_name);
+    var formattedPhone = expectedPhone ? formatCareCirclePhone(expectedPhone) : '';
+
+    if (!res.ok || !data.success) {
+      if (data.code === 'already_joined') {
+        showToast('This person already joined the care circle.');
+        return;
+      }
+      if (data.code === 'contact_changed') {
+        showToast(first + '\u2019s contact details changed. Check them and send the invite again.');
+        return;
+      }
+      showToast('Error: ' + (data.error || 'Could not create invite'));
+      return;
+    }
+
+    // Server texted the invite: confirm and do NOT open sms:, mailto:, or channel chooser.
+    if (data.sms && data.sms.sent === true) {
+      var sentMsg = formattedPhone
+        ? ('Wellet texted the invite link to ' + first + ' at ' + formattedPhone + '.')
+        : ('Wellet texted the invite link to ' + first + '.');
+      _markInviteSent(member, sentMsg);
+      return;
+    }
 
     var personName = data.person_name || 'your loved one';
-    var rightNow = buildInviteRightNow(personName, currentPersonId);
+    var cachedEmail = (member.email || '').trim() || null;
+    var cachedPhone = (member.phone || '').trim() || null;
+    var serverEmail = (data.member_email || '').trim() || null;
+    var serverPhone = data.member_phone !== undefined ? ((data.member_phone || '').trim() || null) : cachedPhone;
+
+    if (serverEmail !== cachedEmail || serverPhone !== cachedPhone) {
+      showToast(first + '\u2019s contact details changed. Check them and send the invite again.');
+      return;
+    }
 
     var inviteArgs = {
       memberName: data.member_name,
-      memberEmail: data.member_email || member.email,
-      memberPhone: member.phone,
+      memberEmail: serverEmail,
+      memberPhone: serverPhone,
       personName: personName,
       role: member.role,
       inviteLink: data.invite_link,
-      rightNow: rightNow
+      rightNow: null
     };
 
-    // Pick channel:
+    var fallbackToast = expectedPhone
+      ? ('Wellet could not text ' + first + ' at ' + formattedPhone + '. The invite link is ready for you to share yourself.')
+      : ('Invite link is ready for you to share with ' + first + '.');
+
+    // Manual share path when server did not text:
     //   - If both email + phone: open the dual-channel chooser sheet.
     //   - If only email: open mailto.
     //   - If only phone: open sms:.
-    var hasEmail = !!member.email;
-    var hasPhone = !!member.phone;
+    var hasEmail = !!serverEmail;
+    var hasPhone = !!serverPhone;
     if (hasEmail && hasPhone) {
-      openInviteChannelChooser(inviteArgs, member, data);
+      openInviteChannelChooser(inviteArgs, member, data, fallbackToast, expectedPhone ? formattedPhone : null);
       return;
     }
     if (hasEmail) {
       openInviteMailto(inviteArgs);
-      _markInviteSent(member, 'Invite ready \u2014 send from your email');
+      _markInviteSent(member, fallbackToast);
       return;
     }
     openInviteSms(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from Messages');
+    _markInviteSent(member, fallbackToast);
   } catch(e) {
     showToast('Error: ' + e.message);
   }
 }
 
 function _markInviteSent(member, toastMsg) {
-  member.invite_status = 'invited';
+  member.invite_status = 'pending';
   member.invited_at = new Date().toISOString();
   renderCareCircle();
   showToast(toastMsg);
 }
 
-function openInviteChannelChooser(inviteArgs, member, data) {
+function openInviteChannelChooser(inviteArgs, member, data, manualToast, failedTextPhone) {
   // Build a lightweight modal with two buttons. Reuses the .sheet/.sheet-overlay
   // pattern from elsewhere in the app for consistency.
   var existing = document.getElementById('invite-channel-overlay');
@@ -25971,9 +26082,13 @@ function openInviteChannelChooser(inviteArgs, member, data) {
   sheet.style.cssText = 'background:white;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:24px 20px 32px;box-shadow:0 -8px 24px rgba(0,0,0,0.15);';
 
   var firstName = (inviteArgs.personName || '').split(' ')[0] || 'your loved one';
+  var memberFirst = careCircleFirstName(inviteArgs.memberName);
+  var subtitleHtml = failedTextPhone
+    ? ('Wellet could not text ' + escHtml(memberFirst) + ' at <span style="white-space:nowrap;">' + escHtml(failedTextPhone) + '</span>. The invite link is ready for you to share yourself.')
+    : ('A personalized invite to join ' + escHtml(firstName) + "\u2019s care circle. Pick how you\u2019d like to send it.");
   sheet.innerHTML =
     '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Send invite to ' + escHtml(inviteArgs.memberName) + '</div>'
-    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">A personalized invite to join ' + escHtml(firstName) + "'s care circle. Pick how you'd like to send it." + '</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">' + subtitleHtml + '</div>'
     + '<button id="invite-channel-email" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="mail" style="width:16px;height:16px;"></i> Send via email</button>'
     + '<button id="invite-channel-sms" style="width:100%;background:white;color:var(--moss);border:1.5px solid var(--moss);border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send via text</button>'
     + '<button id="invite-channel-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
@@ -25985,15 +26100,16 @@ function openInviteChannelChooser(inviteArgs, member, data) {
   function close() { overlay.remove(); }
   overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
   document.getElementById('invite-channel-cancel').addEventListener('click', close);
+  var fallbackMsg = manualToast || ('Invite link is ready for you to share with ' + careCircleFirstName(inviteArgs.memberName) + '.');
   document.getElementById('invite-channel-email').addEventListener('click', function() {
     close();
     openInviteMailto(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from your email');
+    _markInviteSent(member, fallbackMsg);
   });
   document.getElementById('invite-channel-sms').addEventListener('click', function() {
     close();
     openInviteSms(inviteArgs);
-    _markInviteSent(member, 'Invite ready \u2014 send from Messages');
+    _markInviteSent(member, fallbackMsg);
   });
 }
 
