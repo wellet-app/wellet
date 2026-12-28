@@ -25930,10 +25930,11 @@ function openCareCircleTextConfirmSheet(member, personName, formattedPhone, onCo
   sheet.style.cssText = 'background:white;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:24px 20px 32px;box-shadow:0 -8px 24px rgba(0,0,0,0.15);';
 
   var memberFirst = careCircleFirstName(member.member_name);
-  var personFirst = careCircleFirstName(personName || 'your loved one');
+  var trimmedPerson = (personName || '').trim();
+  var circleLabel = trimmedPerson ? (careCircleFirstName(trimmedPerson) + '\u2019s care circle') : 'this care circle';
   sheet.innerHTML =
     '<div style="font-family:var(--serif);font-size:var(--type-h2);margin-bottom:6px;color:var(--text-primary);">Text invite to ' + escHtml(memberFirst) + '?</div>'
-    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(personFirst) + '\u2019s care circle to ' + escHtml(formattedPhone) + '.</div>'
+    + '<div style="font-size:var(--type-meta);color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">Wellet will text an invite link for ' + escHtml(circleLabel) + ' to ' + escHtml(formattedPhone) + '.</div>'
     + '<button id="invite-text-confirm-send" style="width:100%;background:var(--moss);color:white;border:none;border-radius:12px;padding:14px;font-size:var(--type-body);font-weight:500;font-family:DM Sans,sans-serif;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;"><i data-lucide="message-circle" style="width:16px;height:16px;"></i> Send text</button>'
     + '<button id="invite-text-confirm-cancel" style="width:100%;background:none;color:var(--text-muted);border:none;padding:8px;font-size:var(--type-meta);cursor:pointer;font-family:DM Sans,sans-serif;">Cancel</button>';
 
@@ -25955,22 +25956,23 @@ async function sendCareCircleInvite(memberId) {
   if (!member) { showToast('Member not found'); return; }
   if (!member.email && !member.phone) { showToast('No email or phone for this member'); return; }
 
+  var targetPersonId = member.person_id || currentPersonId;
   var expectedPhone = normalizeCareCircleE164(member.phone);
   if (expectedPhone) {
-    var activePerson = (typeof people !== 'undefined' && Array.isArray(people))
-      ? people.find(function(p){ return p.id === currentPersonId; })
+    var activePerson = (typeof currentPeople !== 'undefined' && Array.isArray(currentPeople))
+      ? currentPeople.find(function(p){ return p && p.id === targetPersonId; })
       : null;
-    var personName = (activePerson && activePerson.name) ? activePerson.name : 'your loved one';
+    var personName = (activePerson && activePerson.name) ? activePerson.name : '';
     openCareCircleTextConfirmSheet(member, personName, formatCareCirclePhone(expectedPhone), function() {
-      _requestCareCircleInvite(member, expectedPhone);
+      _requestCareCircleInvite(member, expectedPhone, targetPersonId);
     });
     return;
   }
 
-  await _requestCareCircleInvite(member, null);
+  await _requestCareCircleInvite(member, null, targetPersonId);
 }
 
-async function _requestCareCircleInvite(member, expectedPhone) {
+async function _requestCareCircleInvite(member, expectedPhone, targetPersonId) {
   showToast('Generating invite\u2026');
 
   try {
@@ -26011,7 +26013,7 @@ async function _requestCareCircleInvite(member, expectedPhone) {
     }
 
     var personName = data.person_name || 'your loved one';
-    var rightNow = buildInviteRightNow(personName, currentPersonId);
+    var rightNow = buildInviteRightNow(personName, targetPersonId);
 
     var inviteArgs = {
       memberName: data.member_name,
